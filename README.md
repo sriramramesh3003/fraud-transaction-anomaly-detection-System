@@ -1,9 +1,5 @@
 # SentinelFlow AI — Designing Fraudulent Transaction Detection Using Anomaly Detection Model
 
-**Institution:** Rajalakshmi Institute of Technology (Autonomous)  
-**Department:** Artificial Intelligence and Data Science (Academic Year 2026–2027, Semester III)  
-**Course:** AL23311 – Artificial Intelligence (Mini Project)  
-**Faculty In-Charge:** Mrs. KAVITHA.V  
 
 ## Project Structure
 - `src/generate_dataset.py` — Reproducible synthetic transaction dataset generator (`data/transactions_raw.csv`, 5,020 raw records with duplicates, missing telemetry, and 4 fraud archetypes).
