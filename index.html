@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelFlow AI | Fraudulent Transaction Anomaly Detection</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SentinelFlow AI <span class="course-pill">RIT • AL23311</span></div>
+          <div class="brand-sub">Designing Fraudulent Transaction Detection Using Anomaly Detection Model</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-badge">
+          <span class="pulse-dot"></span>
+          <span id="headerStatusText">Hybrid Ensemble Online</span>
+        </div>
+        <a href="/api/download-report" class="btn btn-primary" download>
+          Download Report (.docx)
+        </a>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-nav" aria-label="Workspace sections">
+      <button class="tab-btn active" data-tab="overview">Executive Overview &amp; EDA</button>
+      <button class="tab-btn" data-tab="models">Model Analytics &amp; Benchmarks</button>
+      <button class="tab-btn" data-tab="queue">Decision-Support Queue</button>
+      <button class="tab-btn" data-tab="simulator">Live Anomaly Simulator</button>
+      <button class="tab-btn" data-tab="batch">Batch CSV &amp; Report</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: EXECUTIVE OVERVIEW & EDA -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="kpi-grid" id="kpiGrid">
+          <div class="kpi-card">
+            <div class="kpi-label">Transactions Monitored</div>
+            <div class="kpi-value" id="kpiTotal">—</div>
+            <div class="kpi-meta" id="kpiTotalMeta">Cleaned from raw feed</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Flagged Anomalies</div>
+            <div class="kpi-value text-amber" id="kpiFlagged">—</div>
+            <div class="kpi-meta" id="kpiFlaggedMeta">Top 3.5% anomaly tail</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Ensemble F1 / ROC-AUC</div>
+            <div class="kpi-value text-emerald" id="kpiF1">—</div>
+            <div class="kpi-meta" id="kpiF1Meta">IF + LOF + Mahalanobis</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Fraud Exposure Protected</div>
+            <div class="kpi-value text-sky" id="kpiProtected">—</div>
+            <div class="kpi-meta" id="kpiProtectedMeta">Detected fraud volume</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Pending Analyst Review</div>
+            <div class="kpi-value text-rose" id="kpiPending">—</div>
+            <div class="kpi-meta" id="kpiPendingMeta">Active decision queue</div>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Composite Anomaly Score Distribution</h3>
+                <p>Normal vs. Fraudulent density with operational cutoff threshold</p>
+              </div>
+              <span class="badge badge-neutral" id="thresholdPill">Cutoff: —</span>
+            </div>
+            <canvas id="scoreHistCanvas" height="250"></canvas>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Amount vs. Geolocation Distance</h3>
+                <p>Spatial-monetary separation of legitimate vs. anomalous transactions</p>
+              </div>
+              <div class="legend-inline">
+                <span><i class="dot dot-blue"></i>Normal</span>
+                <span><i class="dot dot-red"></i>Fraud</span>
+              </div>
+            </div>
+            <canvas id="scatterCanvas" height="250"></canvas>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Hourly Fraud Rate Profile (00:00 – 23:00)</h3>
+                <p>Off-hour vulnerability window (23:00–04:00) shows peak anomaly density</p>
+              </div>
+            </div>
+            <canvas id="hourlyCanvas" height="240"></canvas>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Merchant Category Risk Exposure</h3>
+                <p>Fraud rate (%) across merchant category codes (MCC)</p>
+              </div>
+            </div>
+            <canvas id="categoryCanvas" height="240"></canvas>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <h3>Statistical Feature Profile: Normal vs. Fraudulent Transactions</h3>
+              <p>Observed central tendency shift across primary behavioral features</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="featureProfileTable">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Normal Mean</th>
+                  <th>Normal Median</th>
+                  <th>Fraud Mean</th>
+                  <th>Fraud Median</th>
+                  <th>IQR Outliers</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MODEL ANALYTICS & BENCHMARKS -->
+      <section id="tab-models" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Unsupervised Anomaly Detection Model Benchmarks</h3>
+              <p>Comparative evaluation across Isolation Forest, LOF (Novelty), Mahalanobis Distance, and Hybrid Ensemble</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="modelBenchmarkTable">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                  <th>Specificity</th>
+                  <th>FPR</th>
+                  <th>ROC-AUC</th>
+                  <th>PR-AUC</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="charts-grid-2 mt-16">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>ROC Curves Comparison</h3>
+                <p>True Positive Rate vs. False Positive Rate across detectors</p>
+              </div>
+            </div>
+            <canvas id="rocCanvas" height="270"></canvas>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Precision-Recall Curves Comparison</h3>
+                <p>Crucial under 3.2% class imbalance for alert precision control</p>
+              </div>
+            </div>
+            <canvas id="prCanvas" height="270"></canvas>
+          </div>
+        </div>
+
+        <div class="charts-grid-2 mt-16">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Hybrid Ensemble Confusion Matrix</h3>
+                <p>Validation breakdown at 96.5th percentile anomaly threshold</p>
+              </div>
+            </div>
+            <div class="cm-grid" id="confusionMatrixGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Prescriptive Risk Tier Policy Matrix</h3>
+                <p>Automated decision-support actions mapped to composite anomaly score</p>
+              </div>
+            </div>
+            <div class="policy-list">
+              <div class="policy-item tier-critical">
+                <div class="policy-head"><strong>Critical (80.0 – 100.0)</strong><span class="tier-pill Critical">Critical</span></div>
+                <p>Block &amp; Freeze Card + Immediate Outbound Verification</p>
+              </div>
+              <div class="policy-item tier-high">
+                <div class="policy-head"><strong>High (60.0 – 79.9)</strong><span class="tier-pill High">High</span></div>
+                <p>Hold Settlement + Trigger Step-Up 2FA / Analyst Review</p>
+              </div>
+              <div class="policy-item tier-medium">
+                <div class="policy-head"><strong>Medium (38.0 – 59.9)</strong><span class="tier-pill Medium">Medium</span></div>
+                <p>Soft Alert + Monitor Subsequent Velocity Window</p>
+              </div>
+              <div class="policy-item tier-low">
+                <div class="policy-head"><strong>Low (0.0 – 37.9)</strong><span class="tier-pill Low">Low</span></div>
+                <p>Auto-Approve Settlement</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DECISION-SUPPORT QUEUE -->
+      <section id="tab-queue" class="tab-panel">
+        <div class="card">
+          <div class="queue-toolbar">
+            <div class="filter-group">
+              <input type="text" id="queueSearch" class="input" placeholder="Search TXN ID, Customer, City, Category, Reason..." />
+              <select id="queueTier" class="select">
+                <option value="All">All Risk Tiers</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+              <select id="queueStatus" class="select">
+                <option value="All">All Analyst Statuses</option>
+                <option value="Pending Review">Pending Review</option>
+                <option value="Confirmed Fraud">Confirmed Fraud</option>
+                <option value="Cleared Legitimate">Cleared Legitimate</option>
+                <option value="Escalated">Escalated</option>
+                <option value="Auto-Cleared">Auto-Cleared</option>
+              </select>
+              <label class="checkbox-label">
+                <input type="checkbox" id="queueFlaggedOnly" checked />
+                Flagged Anomalies Only
+              </label>
+            </div>
+            <div class="queue-meta" id="queueMeta">Loading...</div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table" id="queueTable">
+              <thead>
+                <tr>
+                  <th>TXN ID</th>
+                  <th>Customer</th>
+                  <th>Amount (INR)</th>
+                  <th>Category / Channel</th>
+                  <th>Dist (km) / Vel</th>
+                  <th>Anomaly Score</th>
+                  <th>Risk Tier</th>
+                  <th>Triggered Drivers</th>
+                  <th>Analyst Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <button class="btn btn-ghost" id="prevPageBtn">Previous</button>
+            <span id="pageInfo">Page 1 of 1</span>
+            <button class="btn btn-ghost" id="nextPageBtn">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: LIVE ANOMALY SIMULATOR -->
+      <section id="tab-simulator" class="tab-panel">
+        <div class="sim-layout">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Live Transaction Inference Sandbox</h3>
+                <p>Adjust transaction attributes or load a preset attack pattern to test the live ML pipeline</p>
+              </div>
+            </div>
+
+            <div class="preset-bar">
+              <button class="btn btn-ghost preset-btn" data-preset="normal">Normal Grocery</button>
+              <button class="btn btn-ghost preset-btn" data-preset="crypto">Late-Night Crypto Burst</button>
+              <button class="btn btn-ghost preset-btn" data-preset="travel">Impossible Travel Luxury</button>
+              <button class="btn btn-ghost preset-btn" data-preset="stealth">Stealth Probing</button>
+            </div>
+
+            <form id="simForm" class="sim-form">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="simAmount">Transaction Amount (INR)</label>
+                  <input type="number" id="simAmount" value="48500" min="1" step="100" required />
+                </div>
+                <div class="field">
+                  <label for="simAvg">Customer Avg Spend (INR)</label>
+                  <input type="number" id="simAvg" value="3200" min="1" step="100" required />
+                </div>
+                <div class="field">
+                  <label for="simHour">Transaction Hour (0–23)</label>
+                  <input type="number" id="simHour" value="2" min="0" max="23" required />
+                </div>
+                <div class="field">
+                  <label for="simDist">Distance from Home (km)</label>
+                  <input type="number" id="simDist" value="820" min="0" step="1" required />
+                </div>
+                <div class="field">
+                  <label for="simVel">1-Hour Velocity (tx/hr)</label>
+                  <input type="number" id="simVel" value="6" min="1" max="50" required />
+                </div>
+                <div class="field">
+                  <label for="simTrust">Device Trust Score (0.0–1.0)</label>
+                  <input type="number" id="simTrust" value="0.24" min="0" max="1" step="0.01" required />
+                </div>
+                <div class="field">
+                  <label for="simCategory">Merchant Category</label>
+                  <select id="simCategory" class="select">
+                    <option value="Grocery">Grocery</option>
+                    <option value="Retail">Retail</option>
+                    <option value="Dining">Dining</option>
+                    <option value="Fuel">Fuel</option>
+                    <option value="Electronics">Electronics</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Luxury_Goods">Luxury_Goods</option>
+                    <option value="Online_Gaming">Online_Gaming</option>
+                    <option value="Crypto_Exchange" selected>Crypto_Exchange</option>
+                    <option value="Utilities">Utilities</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="simChannel">Payment Channel</label>
+                  <select id="simChannel" class="select">
+                    <option value="Online_Web" selected>Online_Web</option>
+                    <option value="Mobile_App">Mobile_App</option>
+                    <option value="POS_Chip">POS_Chip</option>
+                    <option value="ATM">ATM</option>
+                    <option value="Contactless">Contactless</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="simIntl">Cross-Border / International</label>
+                  <select id="simIntl" class="select">
+                    <option value="0">Domestic (0)</option>
+                    <option value="1" selected>International (1)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="simTenure">Account Tenure (Days)</label>
+                  <input type="number" id="simTenure" value="140" min="1" max="10000" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Run Real-Time Anomaly Detection</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Live ML Ensemble Verdict</h3>
+                <p>Real-time inference from Isolation Forest + LOF + Mahalanobis pipeline</p>
+              </div>
+              <span class="tier-pill" id="simTierPill">—</span>
+            </div>
+
+            <div class="gauge-wrap">
+              <svg class="risk-gauge" viewBox="0 0 200 120">
+                <path class="gauge-bg" d="M 20 100 A 80 80 0 0 1 180 100" />
+                <path class="gauge-fill" id="gaugeFill" d="M 20 100 A 80 80 0 0 1 180 100" stroke-dasharray="251.2" stroke-dashoffset="251.2" />
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-score" id="simScoreValue">—</div>
+                <div class="gauge-label">Composite Score / 100</div>
+              </div>
+            </div>
+
+            <div class="action-callout" id="simActionBox">
+              <div class="callout-title">Recommended Decision</div>
+              <div class="callout-text" id="simActionText">Run a simulation to inspect decision recommendation.</div>
+            </div>
+
+            <div class="subscore-grid">
+              <div class="subscore-item">
+                <span>Isolation Forest</span>
+                <strong id="simIfScore">—</strong>
+              </div>
+              <div class="subscore-item">
+                <span>Local Outlier Factor</span>
+                <strong id="simLofScore">—</strong>
+              </div>
+              <div class="subscore-item">
+                <span>Mahalanobis Distance</span>
+                <strong id="simMahaScore">—</strong>
+              </div>
+            </div>
+
+            <div class="factors-block">
+              <h4>Risk Factor Intensity Breakdown</h4>
+              <div id="simFactorsList"></div>
+            </div>
+
+            <div class="reasons-block">
+              <h4>Triggered Anomaly Flags</h4>
+              <div class="reason-chips" id="simReasons"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: BATCH CSV & REPORT -->
+      <section id="tab-batch" class="tab-panel">
+        <div class="charts-grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Batch CSV Transaction Screening</h3>
+                <p>Upload any CSV file of transactions to run unsupervised ensemble scoring</p>
+              </div>
+              <a href="/api/sample-csv" class="btn btn-ghost">Download Sample CSV</a>
+            </div>
+            <div class="upload-box">
+              <input type="file" id="batchFileInput" accept=".csv" />
+              <button class="btn btn-primary" id="runBatchBtn">Score Batch CSV</button>
+            </div>
+            <div id="batchSummary" class="batch-summary hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Official RIT Mini Project Report (AL23311)</h3>
+                <p>Formatted strictly according to the Department of AI &amp; DS report template</p>
+              </div>
+              <a href="/api/download-report" class="btn btn-primary" download>Download .DOCX Report</a>
+            </div>
+            <ul class="report-checklist">
+              <li><strong>Institution:</strong> Rajalakshmi Institute of Technology (Autonomous)</li>
+              <li><strong>Course:</strong> AL23311 – Artificial Intelligence (Semester III, 2026–2027)</li>
+              <li><strong>Faculty In-Charge:</strong> Mrs. KAVITHA.V</li>
+              <li><strong>Dataset:</strong> 5,020 raw &rarr; 4,992 cleaned financial transactions (3.21% fraud)</li>
+              <li><strong>Models:</strong> Isolation Forest, LOF (Novelty), Mahalanobis Distance &amp; Hybrid Ensemble</li>
+              <li><strong>Embedded Artifacts:</strong> Real EDA figures, ROC/PR curves, Confusion Matrix &amp; Benchmarks</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card mt-16 hidden" id="batchResultsCard">
+          <div class="card-header">
+            <div>
+              <h3>Scored Batch Output Preview (Top Risk Records)</h3>
+              <p>Sorted by descending composite anomaly score</p>
+            </div>
+            <button class="btn btn-ghost" id="downloadScoredCsvBtn">Export Scored CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="batchTable">
+              <thead>
+                <tr>
+                  <th>TXN ID</th>
+                  <th>Amount</th>
+                  <th>Category</th>
+                  <th>Dist (km)</th>
+                  <th>Vel/1h</th>
+                  <th>Score</th>
+                  <th>Risk Tier</th>
+                  <th>Recommended Action</th>
+                  <th>Reasons</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <h3>Generated Report Visualizations Gallery</h3>
+              <p>Publication-grade figures embedded into the Word project report</p>
+            </div>
+          </div>
+          <div class="gallery-grid">
+            <figure class="fig-card">
+              <img src="/figures/fig1_eda_distributions.png" alt="EDA Distributions" loading="lazy" />
+              <figcaption>Figure 1: Exploratory Data Analysis — Spend, Distance, Hour &amp; MCC Risk</figcaption>
+            </figure>
+            <figure class="fig-card">
+              <img src="/figures/fig2_model_comparison.png" alt="Model Comparison" loading="lazy" />
+              <figcaption>Figure 2: Detector Benchmark Comparison &amp; Hybrid Ensemble Confusion Matrix</figcaption>
+            </figure>
+            <figure class="fig-card">
+              <img src="/figures/fig3_roc_pr_curves.png" alt="ROC and PR Curves" loading="lazy" />
+              <figcaption>Figure 3: ROC &amp; Precision-Recall Curves Across Unsupervised Detectors</figcaption>
+            </figure>
+            <figure class="fig-card">
+              <img src="/figures/fig4_anomaly_score_risk.png" alt="Anomaly Score Density" loading="lazy" />
+              <figcaption>Figure 4: Composite Anomaly Score Density &amp; Operational Cutoff Thresholds</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Transaction Investigation Drawer Modal -->
+  <div id="txModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="closeModalBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle">Transaction Investigation</h3>
+          <p id="modalSubtitle" class="muted"></p>
+        </div>
+        <button class="btn btn-ghost" id="closeModalBtn">Close</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <input type="text" id="analystNoteInput" class="input" placeholder="Optional analyst investigation note..." />
+        <div class="modal-btn-row">
+          <button class="btn btn-danger decision-btn" data-status="Confirmed Fraud">Confirm Fraud</button>
+          <button class="btn btn-warning decision-btn" data-status="Escalated">Escalate</button>
+          <button class="btn btn-success decision-btn" data-status="Cleared Legitimate">Clear Legitimate</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
